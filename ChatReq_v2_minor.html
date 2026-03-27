@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>ChatReq v2.0 - 개발 요건서 데이터 관리</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; margin: 20px; background-color: #f0f2f5; color: #333; }
+        .container { max-width: 1250px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        
+        h2 { color: #6f5dd8; border-bottom: 3px solid #6f5dd8; padding-bottom: 12px; margin-top: 0; font-size: 1.4em; }
+        
+        /* 탭(Tab) UI 스타일 */
+        .tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 2px solid #e0e0e0; padding-bottom: 12px; overflow-x: auto; }
+        .tab-btn {
+            padding: 10px 18px; cursor: pointer; border-radius: 6px; font-weight: bold; font-size: 13px;
+            color: #666; background: #f4f7f6; border: 1px solid #ddd; transition: all 0.2s; white-space: nowrap;
+        }
+        .tab-btn:hover:not(.active) { background: #e9ecef; }
+        .tab-btn.active { background: #6f5dd8; color: white; border-color: #6f5dd8; box-shadow: 0 2px 5px rgba(111, 93, 216, 0.3); }
+
+        /* 입력 영역 */
+        .input-section { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; background: #f9f9f9; padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid #e0e0e0; }
+        .input-group { display: flex; flex-direction: column; }
+        .full-width { grid-column: span 2; }
+        label { font-weight: bold; margin-bottom: 6px; font-size: 0.85em; color: #6f5dd8; }
+        input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        
+        /* [핵심] '추가' 탭일 때 내용(Content) 관련 요소를 숨기는 CSS */
+        #appContainer.hide-content .hide-on-add { display: none !important; }
+
+        button { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-add { background-color: #6f5dd8; color: white; width: 100%; font-size: 1em; margin-top: 10px; }
+        .btn-all-copy { background-color: #2196F3; color: white; font-size: 0.9em; padding: 8px 15px; }
+        .btn-del-all { background-color: #f44336; color: white; font-size: 0.9em; padding: 8px 15px; }
+
+        /* 테이블 구조 고정 */
+        table { width: 100%; border-collapse: collapse; background: white; font-size: 13px; table-layout: fixed; }
+        th, td { border: 1px solid #e0e0e0; padding: 8px; text-align: left; vertical-align: middle; word-break: break-all; overflow: hidden; box-sizing: border-box; }
+        th { background-color: #f4f7f6; font-weight: bold; text-align: center; }
+
+        /* 컬럼 너비 비율 (숨김 처리 시에도 브라우저가 남은 공간을 자동 배분함) */
+        #logTable th:nth-child(1), #logTable td:nth-child(1) { width: 50px; text-align: center; } 
+        #logTable th:nth-child(2), #logTable td:nth-child(2) { width: 16%; } 
+        #logTable th:nth-child(3), #logTable td:nth-child(3) { width: 10%; } 
+        #logTable th:nth-child(4), #logTable td:nth-child(4) { width: 16%; } 
+        #logTable th:nth-child(5), #logTable td:nth-child(5) { width: 16%; } /* 내용 컬럼 (숨김 대상) */
+        #logTable th:nth-child(6), #logTable td:nth-child(6) { width: 16%; } 
+        #logTable th:nth-child(7), #logTable td:nth-child(7) { width: 155px; text-align: center; } 
+        #logTable th:nth-child(8), #logTable td:nth-child(8) { width: 50px; text-align: center; } 
+
+        .memo-area { width: 100%; height: 36px; border: 1px solid #ddd; border-radius: 4px; padding: 5px; font-size: 11px; background-color: #fffde7; resize: none; display: block; box-sizing: border-box; }
+        .action-btns { display: flex; gap: 4px; justify-content: center; white-space: nowrap; }
+        .btn-sm { width: 44px; flex-shrink: 0; padding: 5px 0; font-size: 11px; font-weight: bold; border-radius: 3px; background-color: #ffffff; cursor: pointer; transition: all 0.2s; box-sizing: border-box; display: inline-block; text-align: center; }
+        
+        .btn-copy { color: #2196F3; border: 1px solid #2196F3; }
+        .btn-copy:hover { background-color: #2196F3; color: #ffffff; }
+        .btn-edit { color: #FF9800; border: 1px solid #FF9800; }
+        .btn-edit:hover { background-color: #FF9800; color: #ffffff; }
+        .btn-del { color: #f44336; border: 1px solid #f44336; }
+        .btn-del:hover { background-color: #f44336; color: #ffffff; }
+
+        .drag-handle { cursor: grab; color: #ccc; font-size: 18px; user-select: none; background-color: #ffffff; border: 1px solid #eee; border-radius: 3px; padding: 2px; display: inline-block; line-height: 1; }
+        tr.dragging { opacity: 0.5; background-color: #f0f0f0; }
+
+        #creatorToast { visibility: hidden; min-width: 250px; margin-left: -125px; background-color: #333; color: #fff; text-align: center; border-radius: 2px; padding: 16px; position: fixed; z-index: 1; left: 50%; bottom: 30px; opacity: 0; transition: opacity 0.5s; font-size: 14px; }
+        #creatorToast.show { visibility: visible; opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="container hide-content" id="appContainer">
+    <h2>ChatReq v2.0 - 개발 요건서 데이터 관리</h2>
+    
+    <div class="tabs">
+        <div class="tab-btn active" onclick="switchTab('p_add', '개인챗봇(추가)')" id="tab_p_add">개인챗봇(추가)</div>
+        <div class="tab-btn" onclick="switchTab('p_mod', '개인챗봇(수정)')" id="tab_p_mod">개인챗봇(수정)</div>
+        <div class="tab-btn" onclick="switchTab('o_add', 'OQF챗봇(추가)')" id="tab_o_add">OQF챗봇(추가)</div>
+        <div class="tab-btn" onclick="switchTab('o_mod', 'OQF챗봇(수정)')" id="tab_o_mod">OQF챗봇(수정)</div>
+        <div class="tab-btn" onclick="switchTab('b_add', '기업챗봇(추가)')" id="tab_b_add">기업챗봇(추가)</div>
+        <div class="tab-btn" onclick="switchTab('b_mod', '기업챗봇(수정)')" id="tab_b_mod">기업챗봇(수정)</div>
+    </div>
+
+    <div class="input-section">
+        <div class="input-group">
+            <label>인텐트 (Intent)</label>
+            <input type="text" id="intent" placeholder="예: 공과금_문의">
+        </div>
+        <div class="input-group">
+            <label>노드 명 (Node Name)</label>
+            <input type="text" id="nodeName" placeholder="예: 고용보험">
+        </div>
+        <div class="input-group">
+            <label>사용자 발화 (Utterance)</label>
+            <input type="text" id="utterance" placeholder="예: 보험료 납부">
+        </div>
+        <div class="input-group hide-on-add">
+            <label>내용 (Content)</label>
+            <input type="text" id="content" placeholder="예: 메뉴경로 수정">
+        </div>
+        <div class="full-width">
+            <button class="btn-add" onclick="addRow()">선택된 탭에 적재하기</button>
+        </div>
+    </div>
+
+    <div class="result-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0;" id="currentTabTitle">데이터 적재 리스트 - 개인챗봇(추가)</h3>
+        <div style="display:flex; gap:10px;">
+            <button class="btn-all-copy" onclick="copyAllRows()">📋 현재 탭 전체 복사</button>
+            <button class="btn-del-all" onclick="deleteAllRows()">🗑️ 전체 삭제</button>
+        </div>
+    </div>
+    
+    <table id="logTable">
+        <thead>
+            <tr>
+                <th>No.</th>
+                <th>인텐트</th>
+                <th>노드</th>
+                <th>발화</th>
+                <th class="hide-on-add">내용</th>
+                <th>메모 (비복사)</th>
+                <th>관리</th>
+                <th>이동</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    let currentTabId = 'p_add';
+    let rowCount = 0;
+
+    window.onload = function() { loadData(); };
+
+    function switchTab(tabId, tabName) {
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('tab_' + tabId).classList.add('active');
+        document.getElementById('currentTabTitle').innerText = `데이터 적재 리스트 - ${tabName}`;
+        
+        currentTabId = tabId;
+
+        // [추가 요건 2] '추가(_add)' 탭일 경우 내용 컬럼 숨김 처리
+        const appContainer = document.getElementById('appContainer');
+        if (tabId.endsWith('_add')) {
+            appContainer.classList.add('hide-content');
+        } else {
+            appContainer.classList.remove('hide-content');
+        }
+
+        document.querySelectorAll('.input-section input').forEach(i => i.value = '');
+        loadData();
+    }
+
+    function createRowHtml(item) {
+        return `
+            <td class="cell-no" style="text-align:center;">${item.no}</td>
+            <td class="cell-intent">${item.intent}</td>
+            <td class="cell-node">${item.node}</td>
+            <td class="cell-utterance">${item.utterance}</td>
+            <td class="cell-content hide-on-add">${item.content || ''}</td>
+            <td>
+                <textarea class="memo-area" placeholder="메모..." oninput="saveData()">${item.memo || ''}</textarea>
+            </td>
+            <td class="action-btns">
+                <button class="btn-sm btn-copy" onclick="copyRow(this)">복사</button>
+                <button class="btn-sm btn-edit" onclick="editRow(this)">수정</button>
+                <button class="btn-sm btn-del" onclick="deleteRow(this)">삭제</button>
+            </td>
+            <td style="text-align:center;">
+                <div class="drag-handle">⠿</div> 
+            </td>
+        `;
+    }
+
+    function addRow() {
+        const intent = document.getElementById('intent').value;
+        const nodeName = document.getElementById('nodeName').value;
+        const utterance = document.getElementById('utterance').value;
+        const content = document.getElementById('content').value;
+
+        if(!intent || !nodeName || !utterance) {
+            alert("필수 항목(인텐트, 노드명, 발화)을 입력해주세요.");
+            return;
+        }
+
+        rowCount++;
+        const tbody = document.querySelector('#logTable tbody');
+        const row = document.createElement('tr');
+        
+        row.innerHTML = createRowHtml({
+            no: rowCount, intent: intent, node: nodeName, utterance: utterance, content: content, memo: ''
+        });
+
+        addDragEvents(row);
+        tbody.prepend(row);
+        saveData();
+
+        document.querySelectorAll('.input-section input').forEach(i => i.value = '');
+    }
+
+    function saveData() {
+        const rows = Array.from(document.querySelectorAll('#logTable tbody tr'));
+        const data = rows.map(row => ({
+            no: row.querySelector('.cell-no').innerText,
+            intent: row.querySelector('.cell-intent').innerText,
+            node: row.querySelector('.cell-node').innerText,
+            utterance: row.querySelector('.cell-utterance').innerText,
+            content: row.querySelector('.cell-content').innerText,
+            memo: row.querySelector('.memo-area').value
+        }));
+        localStorage.setItem(`ChatReqData_${currentTabId}`, JSON.stringify(data));
+        localStorage.setItem(`ChatReqCount_${currentTabId}`, rowCount);
+    }
+
+    function loadData() {
+        const savedData = localStorage.getItem(`ChatReqData_${currentTabId}`);
+        const savedCount = localStorage.getItem(`ChatReqCount_${currentTabId}`);
+        const tbody = document.querySelector('#logTable tbody');
+        
+        tbody.innerHTML = '';
+        rowCount = 0; 
+
+        if (savedData) {
+            const data = JSON.parse(savedData);
+            rowCount = parseInt(savedCount) || 0;
+            data.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = createRowHtml(item);
+                addDragEvents(row);
+                tbody.appendChild(row);
+            });
+        }
+    }
+
+    const tbody = document.querySelector('#logTable tbody');
+    tbody.addEventListener('dragover', e => {
+        e.preventDefault();
+        const draggingRow = document.querySelector('.dragging');
+        if(!draggingRow) return;
+        
+        const afterElement = [...tbody.querySelectorAll('tr:not(.dragging)')].reduce((closest, child) => {
+            const box = child.getBoundingClientRect();
+            const offset = e.clientY - box.top - box.height / 2;
+            return offset < 0 && offset > closest.offset ? { offset, element: child } : closest;
+        }, { offset: Number.NEGATIVE_INFINITY }).element;
+
+        if (afterElement == null) tbody.appendChild(draggingRow);
+        else tbody.insertBefore(draggingRow, afterElement);
+    });
+
+    function addDragEvents(row) {
+        const handle = row.querySelector('.drag-handle');
+        handle.addEventListener('mousedown', () => row.setAttribute('draggable', 'true'));
+        handle.addEventListener('mouseup', () => row.setAttribute('draggable', 'false'));
+        row.addEventListener('dragstart', () => row.classList.add('dragging'));
+        row.addEventListener('dragend', () => {
+            row.classList.remove('dragging');
+            row.setAttribute('draggable', 'false');
+            reorderRows();
+            saveData();
+        });
+    }
+
+    function reorderRows() {
+        const rows = Array.from(document.querySelectorAll('#logTable tbody tr'));
+        let total = rows.length;
+        rows.reverse().forEach((row, index) => { row.querySelector('.cell-no').innerText = index + 1; });
+        rowCount = total;
+    }
+
+    // [수정] 탭 조건에 따라 포맷팅(내용 숨김 등)
+    function formatRowText(row) {
+        const no = row.querySelector('.cell-no').innerText;
+        const intent = row.querySelector('.cell-intent').innerText;
+        const node = row.querySelector('.cell-node').innerText;
+        const utterance = row.querySelector('.cell-utterance').innerText;
+        
+        let text = `${no}. ${intent}\n노드 : ${node}\n발화 : ${utterance}`;
+        
+        // '추가' 탭이 아닐 때(수정 탭일 때)만 복사 텍스트에 내용 포함
+        if (!currentTabId.endsWith('_add')) {
+            const content = row.querySelector('.cell-content').innerText;
+            text += `\n내용 : ${content}`;
+        }
+        
+        return text;
+    }
+
+    function copyRow(btn) { executeCopy(formatRowText(btn.closest('tr')), "복사되었습니다."); }
+
+    // [수정] 전체 복사 시 탭 제목 상단 추가
+    function copyAllRows() {
+        const rows = Array.from(document.querySelectorAll('#logTable tbody tr'));
+        if (!rows.length) { alert("복사할 데이터가 없습니다."); return; }
+        
+        // 현재 활성화된 탭의 이름 가져오기
+        const activeTabName = document.querySelector('.tab-btn.active').innerText;
+        
+        // 데이터 포맷팅
+        const allText = rows.slice().reverse().map(row => formatRowText(row)).join('\n\n');
+        
+        // 최종 텍스트 병합 (<탭이름> 추가)
+        const finalText = `<${activeTabName}>\n` + allText;
+        
+        executeCopy(finalText, "현재 탭의 전체 데이터가 복사되었습니다.");
+    }
+
+    function executeCopy(text, msg) {
+        navigator.clipboard.writeText(text).then(() => alert(msg)).catch(() => {
+            const t = document.createElement("textarea"); document.body.appendChild(t);
+            t.value = text; t.select(); document.execCommand("copy"); document.body.removeChild(t);
+            alert(msg);
+        });
+    }
+
+    function deleteRow(btn) { if(confirm("삭제할까요?")) { btn.closest('tr').remove(); reorderRows(); saveData(); } }
+    function deleteAllRows() { if(confirm("현재 탭의 전체 데이터를 삭제하시겠습니까?")) { document.querySelector('#logTable tbody').innerHTML = ''; rowCount = 0; saveData(); } }
+
+    function editRow(btn) {
+        const row = btn.closest('tr');
+        const isEditing = btn.innerText === "저장";
+        
+        // 수정할 대상 컬럼 배열 (기본)
+        let targets = ['.cell-no', '.cell-intent', '.cell-node', '.cell-utterance'];
+        
+        // '추가' 탭이 아닐 때만 내용 컬럼도 수정 가능하게 포함
+        if (!currentTabId.endsWith('_add')) {
+            targets.push('.cell-content');
+        }
+
+        if (!isEditing) {
+            btn.innerText = "저장"; btn.style.backgroundColor = "#4CAF50"; btn.style.color = "white"; btn.style.borderColor = "#4CAF50";
+            targets.forEach(s => {
+                const c = row.querySelector(s);
+                c.innerHTML = `<input type="text" value="${c.innerText}" style="width:90%">`;
+            });
+        } else {
+            targets.forEach(s => {
+                const c = row.querySelector(s);
+                c.innerHTML = c.querySelector('input').value;
+            });
+            btn.innerText = "수정"; btn.style.backgroundColor = "#ffffff"; btn.style.color = "#FF9800"; btn.style.borderColor = "#FF9800";
+            saveData();
+        }
+    }
+
+    const toast = document.createElement("div");
+    toast.id = "creatorToast";
+    toast.innerText = "created by Tex😁 (ChatReq v2.0)\n\n🎵Zach Top - Bad Luck";
+    document.body.appendChild(toast);
+    
+    const titleHeader = document.querySelector("h2");
+    if (titleHeader) {
+        titleHeader.style.cursor = "help"; 
+        titleHeader.title = "더블클릭하면 버전 정보를 확인합니다.";
+        titleHeader.addEventListener("dblclick", function() {
+            toast.classList.add("show");
+            setTimeout(() => toast.classList.remove("show"), 2000);
+        });
+    }
+</script>
+</body>
+</html>
